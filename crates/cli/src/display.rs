@@ -1,6 +1,10 @@
 use crate::Identity;
 use console::style;
-pub struct Display(pub bool);
+
+pub struct Display {
+    pub verbose: bool,
+}
+
 impl Display {
     pub fn step(&self, n: u8, title: &str) {
         println!(
@@ -9,12 +13,23 @@ impl Display {
             style(title).bold()
         );
     }
+
     pub fn field(&self, name: &str, value: &str) {
-        if self.0 {
+        if self.verbose {
             println!("       {name:<24} {value}")
         }
     }
-    pub fn success(&self, user: &Identity, seconds: u64) {
+
+    pub fn authorization_fields(&self, url: &url::Url) {
+        for (name, value) in url.query_pairs() {
+            match name.as_ref() {
+                "state" | "nonce" | "code_challenge" => self.field(&name, "[已隐藏]"),
+                _ => self.field(&name, &value),
+            }
+        }
+    }
+
+    pub fn success(&self, user: &Identity, access_token_seconds: u64) {
         println!("\n{}\n", style("登录成功").green().bold());
         println!(
             "  用户       {}\n  邮箱       {}\n  Subject    {}\n  Issuer     {}\n  Client     oidc-cli",
@@ -24,10 +39,10 @@ impl Display {
             user.issuer
         );
         println!(
-            "\n  Access Token    Bearer · {seconds} 秒\n  ID Token        RS256  · {} 秒",
+            "\n  Access Token    Bearer · {access_token_seconds} 秒\n  ID Token        RS256  · {} 秒",
             user.lifetime
         );
-        if !self.0 {
+        if !self.verbose {
             println!("\n使用 login --verbose 查看协议字段。")
         }
     }

@@ -6,6 +6,8 @@ license = "Apache-2.0"
 publish = false
 
 [dependencies]
+serde_json.workspace = true
+reqwest = { version="0.12", default-features=false, features=["json"] }
 axum.workspace = true
 tokio.workspace = true
 openidconnect.workspace = true
@@ -19,9 +21,8 @@ console = "0.16"
 open = "5"
 
 [dev-dependencies]
-serde_json.workspace = true
-idp = { path = "../idp" }
-reqwest = { version="0.12", default-features=false, features=["json"] }
-rsa = "0.9"
-rand = "0.8"
+crm = { path = "../crm" }
+idp = { path = "../idp", features=["test-fixtures"] }
 base64 = "0.22"
+test-case = "3"
+tokio = { workspace = true, features = ["test-util"] }
