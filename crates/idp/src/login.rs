@@ -1,40 +1,40 @@
 use crate::{
     authorize::Request,
-    error::Error,
-    state::{App, Grant, Pending, random},
+    error::{Error, server},
+    state::{App, Grant, LOGIN_TTL_SECONDS, Pending, random, take_if},
     users,
 };
 use askama::Template;
 use axum::{
     Form,
     extract::State,
-    http::HeaderMap,
+    http::StatusCode,
     response::{Html, IntoResponse, Response},
 };
+use axum_extra::extract::CookieJar;
 use serde::Deserialize;
 
 #[derive(Template)]
 #[template(path = "login.html")]
 struct LoginPage {
     transaction: String,
-    username: String,
-    failed: bool,
-    style: &'static str,
+    username: Option<String>,
+    permissions: Vec<&'static str>,
 }
 
 pub fn page(app: &App, request: Request, username: Option<String>) -> Response {
+    let permissions = crate::scopes::permissions(&request.scope);
+    let transaction = random();
     let cookie = random();
-    let transaction = app.logins.insert(Pending {
-        request,
-        cookie: cookie.clone(),
-    });
-    let header =
-        format!("oidc_{transaction}={cookie}; HttpOnly; SameSite=Lax; Path=/login; Max-Age=300");
+    let header = format!(
+        "oidc_{transaction}={cookie}; HttpOnly; SameSite=Lax; Path=/login; Max-Age={LOGIN_TTL_SECONDS}"
+    );
+    app.logins
+        .insert(transaction.clone(), Pending { request, cookie });
     let page = LoginPage {
         transaction,
-        failed: username.is_some(),
-        username: username.unwrap_or_default(),
-        style: include_str!("../static/style.css"),
+        username,
+        permissions,
     };
     ([("set-cookie", header)], Html(page.render().unwrap())).into_response()
 }
@@ -52,23 +52,14 @@ pub struct LoginForm {
 
 pub async fn login(
     State(app): State<App>,
-    headers: HeaderMap,
+    cookies: CookieJar,
     Form(form): Form<LoginForm>,
 ) -> Result<Response, Error> {
-    let cookies = headers
-        .get("cookie")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or_default();
-    // 表单和发起登录的浏览器必须匹配，授权参数始终来自服务端。
-    let Some(pending) = app.logins.take_if(&form.transaction, |p| {
-        let expected = format!("oidc_{}={}", form.transaction, p.cookie);
-        cookies.split(';').any(|pair| pair.trim() == expected)
-    }) else {
-        return Ok((
-            axum::http::StatusCode::BAD_REQUEST,
-            Html("登录请求已失效或与浏览器不匹配，请从终端重新登录。"),
-        )
-            .into_response());
+    let id = &form.transaction;
+    let cookie = cookies.get(&format!("oidc_{id}")).map(|c| c.value());
+    let Some(pending) = take_if(&app.logins, id, |p| Some(p.cookie.as_str()) == cookie) else {
+        let msg = Html("登录请求已失效或与浏览器不匹配，请从终端重新登录。");
+        return Ok((StatusCode::BAD_REQUEST, msg).into_response());
     };
     let request = pending.request;
     if form.action == "cancel" {
@@ -78,14 +69,17 @@ pub async fn login(
     let user =
         tokio::task::spawn_blocking(move || users::authenticate(&form.username, &form.password))
             .await
-            .map_err(|_| Error::Server)?;
+            .map_err(server)?;
     let Some(user) = user else {
         return Ok(page(&app, request, Some(username)));
     };
-    let code = app.codes.insert(Grant {
-        request: request.clone(),
-        user,
-    });
+    // 第一阶段验密后就能发码。现在还要核对业务授权，例如 Bob 密码正确也不能申请写权限。
+    if !crate::scopes::allowed_for(user.sub, &request.scope) {
+        return Ok(request.redirect("error", "access_denied"));
+    }
+    let code = random();
+    let redirect = request.redirect("code", &code);
+    app.codes.insert(code, Grant { request, user });
     tracing::info!("用户已通过验密，签发一次性授权码");
-    Ok(request.redirect("code", &code))
+    Ok(redirect)
 }

@@ -16,9 +16,9 @@ pub async fn configuration(State(app): State<App>) -> Json<Value> {
         "id_token_signing_alg_values_supported":["RS256"],
         "code_challenge_methods_supported":["S256"],
         "token_endpoint_auth_methods_supported":["none"],
-        "scopes_supported":["openid","profile","email"]
+        "scopes_supported":crate::scopes::SCOPES.iter().map(|(name,_)| name).collect::<Vec<_>>()
     }))
 }
 pub async fn jwks(State(app): State<App>) -> Json<Value> {
-    Json(json!({"keys":[app.key.as_verification_key()]}))
+    Json(json!({"keys":[app.key.id.as_verification_key()]}))
 }

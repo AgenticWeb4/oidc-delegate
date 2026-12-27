@@ -3,6 +3,7 @@ members = ["crates/idp", "crates/cli"]
 resolver = "3"
 
 [workspace.dependencies]
+jsonwebtoken = { version = "10.4", features = ["rust_crypto"] }
 axum = "0.8"
 tokio = {version="1", features=["full"]}
 openidconnect = "4.1"

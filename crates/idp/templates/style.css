@@ -18,3 +18,5 @@ footer { border-top:1px solid #deddd9; padding-top:21px; font-size:14px }
 table { width:100%; text-align:left; margin-top:10px; border-collapse:collapse }
 th { font-size:13px; font-weight:400; color:#57534e }
 td,th { width:50%; padding:2px 0 }
+section { margin-top:22px; font-size:14px }
+section ul { padding-left:20px; margin:6px 0 0; line-height:1.8; color:#57534e }

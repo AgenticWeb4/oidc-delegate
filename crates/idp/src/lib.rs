@@ -1,7 +1,9 @@
+mod access_token;
 mod authorize;
 mod discovery;
 mod error;
 mod login;
+mod scopes;
 mod signing;
 mod state;
 mod token;
@@ -20,7 +22,12 @@ use std::{net::SocketAddr, sync::Arc};
 
 pub fn app(address: SocketAddr) -> anyhow::Result<Router> {
     anyhow::ensure!(address.ip().is_loopback(), "仅支持本机回环地址");
-    let state = Arc::new(Provider::new(address)?);
+    let state = Arc::new(Provider {
+        issuer: format!("http://{address}"),
+        key: signing::generate()?,
+        logins: state::store(state::LOGIN_TTL_SECONDS),
+        codes: state::store(state::CODE_TTL_SECONDS),
+    });
     Ok(Router::new()
         .route("/", get(index))
         .route(
@@ -59,3 +66,7 @@ async fn local_only(address: SocketAddr, req: Request, next: Next) -> Response {
     }
     response
 }
+
+// 测试只能生成全新的密钥，无法读取运行中服务的密钥。
+#[cfg(feature = "test-fixtures")]
+pub use signing::{Keys, generate};

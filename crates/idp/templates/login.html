@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>登录 · OIDC Delegate</title>
-  <style>{{ style|safe }}</style>
+  <style>{% include "style.css" %}</style>
 </head>
 <body>
 <main>
@@ -14,11 +14,15 @@
   <form method="post" action="/login">
     <input type="hidden" name="transaction" value="{{ transaction }}">
     <label for="user">用户名</label>
-    <input id="user" name="username" autocomplete="username" value="{{ username }}" required maxlength="64" {% if !failed %}autofocus{% endif %}>
+    <input id="user" name="username" autocomplete="username" value="{{ username.as_deref().unwrap_or_default() }}" required maxlength="64" {% if username.is_none() %}autofocus{% endif %}>
     <label for="password">密码</label>
-    <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256" {% if failed %}autofocus{% endif %}>
-    {% if failed %}<p role="alert">用户名或密码错误，请重试。</p>{% endif %}
-    <button type="submit">登录</button>
+    <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256" {% if username.is_some() %}autofocus{% endif %}>
+    {% if username.is_some() %}<p role="alert">用户名或密码错误，请重试。</p>{% endif %}
+    <section aria-label="申请的权限">
+      <strong>oidc-cli 请求以下权限</strong>
+      <ul>{% for permission in permissions %}<li>{{ permission }}</li>{% endfor %}</ul>
+    </section>
+    <button type="submit">登录并允许访问</button>
     <button class="cancel" type="submit" name="action" value="cancel" formnovalidate>取消</button>
   </form>
   <footer>

@@ -1,5 +1,5 @@
 use crate::{
-    login,
+    login, scopes,
     state::{App, CLIENT},
 };
 use axum::{
@@ -22,7 +22,7 @@ pub struct Request {
     pub code_challenge_method: String,
 }
 
-fn registered(uri: &str) -> bool {
+fn is_registered_redirect(uri: &str) -> bool {
     // 只允许端口变化。整串比较还可拒绝用户信息、查询串和路径别名。
     let Ok(url) = Url::parse(uri) else {
         return false;
@@ -30,7 +30,17 @@ fn registered(uri: &str) -> bool {
     url.port_or_known_default()
         .is_some_and(|port| port != 0 && uri == format!("http://127.0.0.1:{port}/callback"))
 }
+
 impl Request {
+    fn has_s256_challenge(&self) -> bool {
+        self.code_challenge_method == "S256"
+            && self.code_challenge.len() == 43
+            && self
+                .code_challenge
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || b"-_".contains(&c))
+    }
+
     pub fn redirect(&self, key: &str, value: &str) -> Response {
         let mut url = Url::parse(&self.redirect_uri).unwrap();
         url.query_pairs_mut()
@@ -39,8 +49,9 @@ impl Request {
         Redirect::to(url.as_str()).into_response()
     }
 }
+
 pub async fn authorize(State(app): State<App>, Query(req): Query<Request>) -> Response {
-    if req.client_id != CLIENT || !registered(&req.redirect_uri) {
+    if req.client_id != CLIENT || !is_registered_redirect(&req.redirect_uri) {
         return (
             axum::http::StatusCode::BAD_REQUEST,
             Html(include_str!("../templates/error.html")),
@@ -53,23 +64,10 @@ pub async fn authorize(State(app): State<App>, Query(req): Query<Request>) -> Re
     if req.response_type != "code" {
         return req.redirect("error", "unsupported_response_type");
     }
-    let scopes: Vec<_> = req.scope.split(' ').collect();
-    if !scopes.contains(&"openid")
-        || scopes
-            .iter()
-            .any(|s| !matches!(*s, "openid" | "profile" | "email"))
-    {
+    if !scopes::valid_for_login(&req.scope) {
         return req.redirect("error", "invalid_scope");
     }
-    if req.state.is_empty()
-        || req.nonce.is_empty()
-        || req.code_challenge_method != "S256"
-        || req.code_challenge.len() != 43
-        || !req
-            .code_challenge
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || b"-_".contains(&c))
-    {
+    if req.state.is_empty() || req.nonce.is_empty() || !req.has_s256_challenge() {
         return req.redirect("error", "invalid_request");
     }
     login::page(&app, req, None)

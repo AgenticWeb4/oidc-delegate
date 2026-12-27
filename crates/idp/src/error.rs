@@ -1,26 +1,13 @@
-use axum::{
-    Json,
-    http::StatusCode,
-    response::{IntoResponse, Response},
-};
-use thiserror::Error;
-#[derive(Debug, Error)]
-pub enum Error {
-    #[error("invalid_request")]
-    Request,
-    #[error("invalid_grant")]
-    Grant,
-    #[error("unsupported_grant_type")]
-    Unsupported,
-    #[error("server_error")]
-    Server,
+use axum::{Json, http::StatusCode};
+use serde_json::{Value, json};
+
+pub type Error = (StatusCode, Json<Value>);
+pub fn invalid(reason: &str) -> Error {
+    (StatusCode::BAD_REQUEST, Json(json!({"error":reason})))
 }
-impl IntoResponse for Error {
-    fn into_response(self) -> Response {
-        let status = match self {
-            Self::Server => StatusCode::INTERNAL_SERVER_ERROR,
-            _ => StatusCode::BAD_REQUEST,
-        };
-        (status, Json(serde_json::json!({"error":self.to_string()}))).into_response()
-    }
+pub fn server(_: impl std::fmt::Debug) -> Error {
+    (
+        StatusCode::INTERNAL_SERVER_ERROR,
+        Json(json!({"error":"server_error"})),
+    )
 }
