@@ -11,7 +11,7 @@ S256 的关系为 `BASE64URL(SHA256(ASCII(verifier)))`，编码去掉填充。�
 
 [授权端点](../crates/idp/src/authorize.rs)检查 challenge 后，IdP 把它连同客户端、回调地址、scope、nonce 存入登录事务。通过验密后，IdP 把事务中的授权信息和用户关联到新生成的随机 code。该 code 只在 60 秒内有效。
 
-[令牌端点](../crates/idp/src/token.rs)根据收到的 verifier 重算 challenge，用常量时间比较检查一致性。[Store::take_if](../crates/idp/src/state.rs) 在同一把锁内检查有效期与绑定关系，成功后删除记录，再释放锁。密码验证和签名操作都在锁外进行。
+[令牌端点](../crates/idp/src/token.rs)根据收到的 verifier 重算 challenge，用常量时间比较检查一致性。[take_if](../crates/idp/src/state.rs) 使用 Moka 的按键原子操作，在有效期内检查绑定关系。只有成功删除授权码的请求才能继续签名。
 
 ## 实验
 

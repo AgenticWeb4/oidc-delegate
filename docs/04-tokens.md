@@ -4,7 +4,7 @@
 
 ```json
 {
-  "access_token": "<随机字符串>",
+  "access_token": "<header>.<payload>.<signature>",
   "token_type": "Bearer",
   "expires_in": 900,
   "id_token": "<header>.<payload>.<signature>"
@@ -13,13 +13,13 @@
 
 | | Access Token（AT） | ID Token（IDT） |
 | --- | --- | --- |
-| 谁使用 | 将来由客户端交给资源服务器 | 由发起登录的客户端验证 |
+| 谁使用 | CLI 携带，CRM 验证 | 由发起登录的客户端验证 |
 | 表达什么 | 资源访问凭证 | IdP 对用户认证结果的声明 |
-| 本项目格式 | 不透明随机字符串 | RS256 签名 JWT |
-| 本项目有效期 | 声明为 900 秒 | 300 秒，由 exp 限制 |
-| 本阶段操作 | 验证它和 IDT 的关联 | 验证后提取用户身份 |
+| 本项目格式 | RS256 签名 JWT，typ 为 at+jwt | RS256 签名 JWT |
+| 本项目有效期 | 900 秒，由 exp 限制 | 300 秒，由 exp 限制 |
+| 本阶段操作 | CLI 校验关联，CRM 验证访问权限 | 验证后提取用户身份 |
 
-AT 在其他系统中也可能采用 JWT。本实验未保存 AT，也没有资源端检查其权限和有效期。响应里的 expires_in 对应 AT。不要把 ID Token 当成 API 的 Bearer 凭证。
+第一阶段的 AT 是不透明随机值。第二阶段改用[签名 AT](08-jwt-access-token.md)，CLI 仍将其视为凭证，仅在进程内存中保存。响应里的 expires_in 对应 AT。不要把 ID Token 当成 API 的 Bearer 凭证。
 
 ## 一次验签能证明什么
 
@@ -45,7 +45,7 @@ AT 在其他系统中也可能采用 JWT。本实验未保存 AT，也没有资�
 
 [UserInfo](https://openid.net/specs/openid-connect-core-1_0.html#UserInfo) 是由 AT 保护的资源。此处 IdP 已把所需资料放入签名 ID Token，CLI 可以直接完成验证。如果将来增加 UserInfo，应检查其 sub 与已验证的 ID Token 一致，再使用其他资料。
 
-Refresh Token（RT）让客户端在授权仍有效时申请新的访问令牌。CLI 一次登录完成即退出，未请求 offline_access，也不签发、保存或兑换 RT。
+Refresh Token（RT）让客户端在授权仍有效时申请新的访问令牌。CLI 单次命令或交互会话结束后丢弃令牌，未请求 offline_access，也不签发、保存或兑换 RT。
 
 重启 IdP 后再次读取 /jwks，可以看到新的 kid。使用新密钥集无法验证旧签名。已经取得旧公钥的验证方仍可能在令牌有效期内接受旧签名，换钥本身不能保证所有客户端立即撤销旧令牌。
 

@@ -1,8 +1,8 @@
 # OIDC Delegate
 
-用两支 Rust 程序跟踪一次登录。浏览器把密码提交给本地身份提供商（IdP），命令行客户端（CLI）用授权码换取令牌，通过公钥验签后显示用户身份。
+用三个 Rust 程序跟踪一次登录和一次客户查询。浏览器把密码提交给本地身份提供商（IdP），命令行客户端（CLI）用授权码换取令牌，通过公钥验签后显示用户身份。
 
-当前为第一阶段，仅实现 OIDC 授权码流程与 PKCE S256。无需数据库、Docker、云账号或前端构建工具。
+第一阶段通过授权码和 PKCE S256 登录。第二阶段让 CRM 独立验证 Access Token，按权限和客户归属决定是否放行。无需数据库、Docker、云账号或前端构建工具。
 
 ## 跑一次登录
 
@@ -43,7 +43,40 @@ cargo run -p cli -- login --verbose
   ID Token        RS256  · 300 秒
 ```
 
-去掉 `--verbose` 查看简洁输出。无法自动打开浏览器时加 `--no-browser`，将完整授权地址复制到同一台电脑的浏览器。不要分享授权地址、回调 URL 或凭证。CLI 验证完成后自动退出，用 Ctrl+C 关闭 IdP。
+去掉 `--verbose` 查看简洁输出。无法自动打开浏览器时加 `--no-browser`，将完整授权地址复制到同一台电脑的浏览器。不要分享授权地址、回调 URL 或凭证。CLI 验证完成后自动退出，完成全部实验后用 Ctrl+C 关闭 IdP。
+
+## 第二阶段 · 访问 CRM
+
+保持 IdP 运行。在另一个终端启动 CRM，等它打印公钥已缓存，再用第三个终端启动 CLI。
+
+```sh
+# 终端二
+cargo run -p crm -- --verbose
+```
+
+```sh
+# 终端三
+cargo run -p cli -- crm shell --verbose
+```
+
+使用 Alice 登录，依次在 `crm>` 提示符中输入以下命令。观察 200、404、403 的区别。
+
+```text
+list
+get C003
+update C001 --contact 张伟
+exit
+```
+
+要修改客户，重新运行 `cargo run -p cli -- crm shell --write --verbose` 并用 Alice 确认读写授权。Bob 只有读权限。重启 CRM 会恢复示例数据。
+
+如果 8080 上已有旧版 IdP，在**三个终端分别**执行 `export OIDC_PORT=18080`，再从启动新版 IdP 开始。CRM 仍监听 127.0.0.1:8081。
+
+[07 资源服务器与时序图](docs/07-resource-server.md) · [08 JWT 验签与换钥](docs/08-jwt-access-token.md) · [09 权限检查](docs/09-authorization.md) · [10 实验与自测](docs/10-crm-experiments.md)
+
+### 第二阶段复习
+
+先做 [11 · 两阶段代码对照与 20 道源码自测](docs/11-review.md)，再看 [12 · 20 题详解](docs/12-answers.md)。[最后四题](docs/12-answers.md#lifetime) 重点讨论令牌到期、权限收回和离线访问。刷新与撤销只作设计讨论。
 
 ## 登录时观察什么
 
@@ -85,6 +118,6 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 
 这是本地教学实现。IdP 只监听 IPv4 回环地址，使用 HTTP、公开测试账号和内存状态，重启会生成新密钥。请勿对外开放、转发端口或用于真实用户。正式 OIDC 服务要求 HTTPS，本机 CLI 回调的 HTTP 例外不适用于 IdP。
 
-这里只注册了一个受信任的本地学习客户端，登录即同意向它提供请求的资料。没有长期会话、Refresh Token、UserInfo、受保护 API 或身份委托。Access Token 仅用来观察签发与摘要校验。
+这里只注册了一个受信任的本地学习客户端，登录即同意向它提供请求的资料。没有长期会话、Refresh Token、UserInfo 或身份委托。CRM 仅操作内存中的虚构客户。
 
 [Apache-2.0](LICENSE)
