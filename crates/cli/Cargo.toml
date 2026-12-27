@@ -1,0 +1,27 @@
+[package]
+name = "cli"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+axum.workspace = true
+tokio.workspace = true
+openidconnect.workspace = true
+serde.workspace = true
+anyhow.workspace = true
+chrono.workspace = true
+subtle.workspace = true
+url.workspace = true
+clap = { version="4", features=["derive"] }
+console = "0.16"
+open = "5"
+
+[dev-dependencies]
+serde_json.workspace = true
+idp = { path = "../idp" }
+reqwest = { version="0.12", default-features=false, features=["json"] }
+rsa = "0.9"
+rand = "0.8"
+base64 = "0.22"

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>登录 · OIDC Delegate</title>
+  <style>{{ style|safe }}</style>
+</head>
+<body>
+<main>
+  <header><svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="8" cy="12" r="6"/><path d="M14 12h9m-3 0v5m-4-5v3"/></svg>OIDC Delegate</header>
+  <h1>登录</h1>
+  <p>使用本地账号登录 <code>oidc-cli</code></p>
+  <form method="post" action="/login">
+    <input type="hidden" name="transaction" value="{{ transaction }}">
+    <label for="user">用户名</label>
+    <input id="user" name="username" autocomplete="username" value="{{ username }}" required maxlength="64" {% if !failed %}autofocus{% endif %}>
+    <label for="password">密码</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256" {% if failed %}autofocus{% endif %}>
+    {% if failed %}<p role="alert">用户名或密码错误，请重试。</p>{% endif %}
+    <button type="submit">登录</button>
+    <button class="cancel" type="submit" name="action" value="cancel" formnovalidate>取消</button>
+  </form>
+  <footer>
+    <strong>本地测试账号</strong>
+    <table><thead><tr><th>用户名</th><th>密码</th></tr></thead>
+      <tbody><tr><td>alice</td><td>alice123</td></tr><tr><td>bob</td><td>bob123</td></tr></tbody>
+    </table>
+  </footer>
+</main>
+</body>
+</html>
