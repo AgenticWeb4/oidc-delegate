@@ -1,0 +1,20 @@
+[package]
+name = "crm"
+version = "0.2.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+axum.workspace = true
+tokio.workspace = true
+anyhow.workspace = true
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+jsonwebtoken.workspace = true
+reqwest = { version="0.12", default-features=false, features=["json"] }
+clap = { version="4", features=["derive"] }
+
+[dev-dependencies]
+idp = { path = "../idp", features=["test-fixtures"] }
